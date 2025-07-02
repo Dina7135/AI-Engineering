@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bot, User, Send, RotateCcw, Sparkles, Settings, ChevronDown, AlertCircle } from 'lucide-react';
+import { Bot, User, Send, RotateCcw, Sparkles, Settings, ChevronDown, AlertCircle, Home } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -15,13 +15,29 @@ interface ApiResponse {
   error?: string;
 }
 
-const quickQuestions = [
-  "איך מפעילים את המכשיר?",
-  "איזה בגדים אפשר לקפל?", 
-  "מה עושים אם זה לא עובד?",
-  "כמה זמן לוקח לקפל?",
-  "איך מנקים את המכשיר?"
-];
+type ChatMode = 'foldMaster' | 'homeRobot';
+
+const quickQuestionsByMode: Record<ChatMode, string[]> = {
+  foldMaster: [
+    "איך מפעילים את המכשיר?",
+    "איזה בגדים אפשר לקפל?", 
+    "מה עושים אם זה לא עובד?",
+    "כמה זמן לוקח לקפל?",
+    "איך מנקים את המכשיר?"
+  ],
+  homeRobot: [
+    "מה הסטטוס של הרובוטים?",
+    "איזה משימות יש כרגע?",
+    "מה רמת הסוללה של הרובוטים?",
+    "איך מזמינים משימה חדשה?",
+    "האם יש תקלות במערכת?"
+  ]
+};
+
+const initialMessagesByMode: Record<ChatMode, string> = {
+  foldMaster: 'שלום! 👋 אני עוזר הלקוחות הוירטואלי של FoldMaster 3000. אני כאן לעזור לכם עם כל השאלות על המכשיר החדשני שלנו לקיפול כביסה! איך אוכל לעזור לכם היום?',
+  homeRobot: 'שלום! 🤖 אני מערכת ניהול הרובוטים הביתיים שלכם. אני יכול לעזור בניהול המשימות, בדיקת סטטוס הרובוטים ומתן מידע על פעילותם. מה תרצו לדעת?'
+};
 
 // API Configuration - using environment variable
 const API_CONFIG = {
@@ -29,16 +45,15 @@ const API_CONFIG = {
   timeout: 10000, // 10 seconds
   headers: {
     'Content-Type': 'application/json',
-    // Add your API key here if needed
-    // 'Authorization': 'Bearer YOUR_API_KEY'
   }
 };
 
 function App() {
+  const [chatMode, setChatMode] = useState<ChatMode>('foldMaster');
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      text: 'שלום! 👋 אני עוזר הלקוחות הוירטואלי של FoldMaster 3000. אני כאן לעזור לכם עם כל השאלות על המכשיר החדשני שלנו לקיפול כביסה! איך אוכל לעזור לכם היום?',
+      text: initialMessagesByMode['foldMaster'],
       isBot: true,
       timestamp: new Date()
     }
@@ -57,14 +72,26 @@ function App() {
     scrollToBottom();
   }, [messages]);
 
-  const callChatAPI = async (question: string, conversationHistory?: Message[]): Promise<ApiResponse> => {
+  useEffect(() => {
+    // Reset messages and quick questions when chat mode changes
+    setMessages([{
+      id: '1',
+      text: initialMessagesByMode[chatMode],
+      isBot: true,
+      timestamp: new Date()
+    }]);
+    setShowQuickQuestions(true);
+    setApiError(null);
+  }, [chatMode]);
+
+  const callChatAPI = async (question: string, conversationHistory?: Message[], mode?: ChatMode): Promise<ApiResponse> => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.timeout);
 
       const requestBody = {
         question: question,
-        product: 'FoldMaster 3000',
+        product: mode === 'foldMaster' ? 'FoldMaster 3000' : 'Home Robot System',
         language: 'hebrew',
         timestamp: new Date().toISOString(),
         ...(conversationHistory && {
@@ -122,19 +149,31 @@ function App() {
     }
   };
 
-  const getFallbackResponse = (userMessage: string): string => {
+  const getFallbackResponse = (userMessage: string, mode: ChatMode): string => {
     const lowerMessage = userMessage.toLowerCase();
     
-    // Basic fallback responses when API is unavailable
+    const fallbackResponses: Record<ChatMode, { [key: string]: string }> = {
+      foldMaster: {
+        greeting: 'שלום רב! 😊 אני מנסה להתחבר לשרת כדי לתת לכם את התשובה הטובה ביותר. אנא נסו שוב בעוד רגע.',
+        thanks: 'בכיף! 🌟 למרות שיש לי בעיה טכנית זמנית, אני שמח שיכולתי לעזור. נסו שוב בעוד כמה דקות.',
+        default: 'מצטער, יש לי בעיה זמנית בחיבור לשרת. 🔧 אנא נסו שוב בעוד כמה רגעים או פנו לתמיכה הטכנית שלנו לעזרה מיידית.'
+      },
+      homeRobot: {
+        greeting: 'שלום! 🤖 יש לי בעיה זמנית בחיבור למערכת הרובוטים. אנא המתינו ונסו שוב בעוד רגע.',
+        thanks: 'תודה על ההבנה! 🛠️ אנחנו עובדים על חידוש החיבור למערכת הרובוטים.',
+        default: 'מצטער, יש כרגע תקלה בחיבור למערכת הרובוטים. 🚨 אנא נסו שוב מאוחר יותר או פנו לתמיכה הטכנית.'
+      }
+    };
+
     if (lowerMessage.includes('שלום') || lowerMessage.includes('היי') || lowerMessage.includes('בוקר טוב')) {
-      return 'שלום רב! 😊 אני מנסה להתחבר לשרת כדי לתת לכם את התשובה הטובה ביותר. אנא נסו שוב בעוד רגע.';
+      return fallbackResponses[mode].greeting;
     }
 
     if (lowerMessage.includes('תודה') || lowerMessage.includes('תזכו למצוות')) {
-      return 'בכיף! 🌟 למרות שיש לי בעיה טכנית זמנית, אני שמח שיכולתי לעזור. נסו שוב בעוד כמה דקות.';
+      return fallbackResponses[mode].thanks;
     }
 
-    return 'מצטער, יש לי בעיה זמנית בחיבור לשרת. 🔧 אנא נסו שוב בעוד כמה רגעים או פנו לתמיכה הטכנית שלנו לעזרה מיידית.';
+    return fallbackResponses[mode].default;
   };
 
   const sendMessage = async (text: string) => {
@@ -155,7 +194,7 @@ function App() {
 
     try {
       // Call the API
-      const apiResponse = await callChatAPI(text.trim(), messages);
+      const apiResponse = await callChatAPI(text.trim(), messages, chatMode);
       
       let botResponse: string;
       let isError = false;
@@ -163,7 +202,7 @@ function App() {
       if (apiResponse.success) {
         botResponse = apiResponse.answer;
       } else {
-        botResponse = apiResponse.error || getFallbackResponse(text);
+        botResponse = apiResponse.error || getFallbackResponse(text, chatMode);
         isError = true;
         setApiError(apiResponse.error || 'שגיאה בחיבור לשרת');
       }
@@ -183,7 +222,7 @@ function App() {
       setIsTyping(false);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: getFallbackResponse(text),
+        text: getFallbackResponse(text, chatMode),
         isBot: true,
         timestamp: new Date(),
         isError: true
@@ -202,7 +241,7 @@ function App() {
     setMessages([
       {
         id: '1',
-        text: 'שלום! 👋 אני עוזר הלקוחות הוירטואלי של FoldMaster 3000. איך אוכל לעזור לכם היום?',
+        text: initialMessagesByMode[chatMode],
         isBot: true,
         timestamp: new Date()
       }
@@ -225,13 +264,21 @@ function App() {
         <div className="max-w-4xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl text-white">
-                <Bot className="w-6 h-6" />
+              <div className={`p-2 rounded-xl text-white ${
+                chatMode === 'foldMaster' 
+                  ? 'bg-gradient-to-r from-blue-500 to-purple-600' 
+                  : 'bg-gradient-to-r from-green-500 to-teal-600'
+              }`}>
+                {chatMode === 'foldMaster' ? <Bot className="w-6 h-6" /> : <Home className="w-6 h-6" />}
               </div>
               <div>
-                <h1 className="text-xl font-bold text-gray-800">FoldMaster 3000</h1>
+                <h1 className="text-xl font-bold text-gray-800">
+                  {chatMode === 'foldMaster' ? 'FoldMaster 3000' : 'מערכת ניהול רובוטים ביתיים'}
+                </h1>
                 <div className="flex items-center gap-2">
-                  <p className="text-sm text-gray-600">עוזר הלקוחות החכם שלך</p>
+                  <p className="text-sm text-gray-600">
+                    {chatMode === 'foldMaster' ? 'עוזר הלקוחות החכם שלך' : 'מערכת בקרה וניהול'}
+                  </p>
                   {apiError && (
                     <div className="flex items-center gap-1 text-xs text-red-600">
                       <AlertCircle className="w-3 h-3" />
@@ -241,18 +288,27 @@ function App() {
                 </div>
               </div>
             </div>
-            <button
-              onClick={clearChat}
-              className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-              title="נקה שיחה"
-            >
-              <RotateCcw className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setChatMode(chatMode === 'foldMaster' ? 'homeRobot' : 'foldMaster')}
+                className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                title="החלף מצב צ׳אט"
+              >
+                {chatMode === 'foldMaster' ? <Home className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
+              </button>
+              <button
+                onClick={clearChat}
+                className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                title="נקה שיחה"
+              >
+                <RotateCcw className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Rest of the existing code remains the same, just replace quickQuestions with quickQuestionsByMode[chatMode] */}
       <div className="max-w-4xl mx-auto px-4 py-6">
         <div className="bg-white/60 backdrop-blur-sm rounded-2xl shadow-xl border border-white/50 overflow-hidden">
           
@@ -267,12 +323,14 @@ function App() {
                   <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
                     message.isError 
                       ? 'bg-gradient-to-r from-red-500 to-orange-500' 
-                      : 'bg-gradient-to-r from-blue-500 to-purple-600'
+                      : chatMode === 'foldMaster'
+                        ? 'bg-gradient-to-r from-blue-500 to-purple-600'
+                        : 'bg-gradient-to-r from-green-500 to-teal-600'
                   }`}>
                     {message.isError ? (
                       <AlertCircle className="w-4 h-4 text-white" />
                     ) : (
-                      <Bot className="w-4 h-4 text-white" />
+                      chatMode === 'foldMaster' ? <Bot className="w-4 h-4 text-white" /> : <Home className="w-4 h-4 text-white" />
                     )}
                   </div>
                 )}
@@ -282,7 +340,9 @@ function App() {
                     ? message.isError 
                       ? 'bg-red-50 border-red-200' 
                       : 'bg-white border-gray-200'
-                    : 'bg-gradient-to-r from-blue-500 to-purple-600 border-transparent'
+                    : chatMode === 'foldMaster'
+                      ? 'bg-gradient-to-r from-blue-500 to-purple-600 border-transparent'
+                      : 'bg-gradient-to-r from-green-500 to-teal-600 border-transparent'
                 } rounded-2xl px-4 py-3 shadow-sm border`}>
                   <p className={`text-sm leading-relaxed whitespace-pre-line ${
                     message.isBot 
@@ -318,7 +378,11 @@ function App() {
                 </div>
 
                 {!message.isBot && (
-                  <div className="flex-shrink-0 w-8 h-8 bg-gradient-to-r from-green-500 to-teal-600 rounded-full flex items-center justify-center">
+                  <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                    chatMode === 'foldMaster'
+                      ? 'bg-gradient-to-r from-blue-500 to-purple-600'
+                      : 'bg-gradient-to-r from-green-500 to-teal-600'
+                  }`}>
                     <User className="w-4 h-4 text-white" />
                   </div>
                 )}
@@ -327,8 +391,12 @@ function App() {
 
             {isTyping && (
               <div className="flex gap-3 justify-start">
-                <div className="flex-shrink-0 w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                  <Bot className="w-4 h-4 text-white" />
+                <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                  chatMode === 'foldMaster' 
+                    ? 'bg-gradient-to-r from-blue-500 to-purple-600' 
+                    : 'bg-gradient-to-r from-green-500 to-teal-600'
+                }`}>
+                  {chatMode === 'foldMaster' ? <Bot className="w-4 h-4 text-white" /> : <Home className="w-4 h-4 text-white" />}
                 </div>
                 <div className="bg-white rounded-2xl px-4 py-3 shadow-sm border border-gray-200">
                   <div className="flex gap-1">
@@ -347,18 +415,25 @@ function App() {
           {showQuickQuestions && (
             <div className="px-6 py-4 border-t border-gray-200 bg-gray-50/50">
               <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="w-4 h-4 text-purple-600" />
+                <Sparkles className={`w-4 h-4 ${
+                  chatMode === 'foldMaster' 
+                    ? 'text-purple-600' 
+                    : 'text-green-600'
+                }`} />
                 <span className="text-sm font-medium text-gray-700">שאלות נפוצות</span>
                 <ChevronDown className="w-4 h-4 text-gray-500" />
               </div>
               <div className="flex flex-wrap gap-2">
-                {quickQuestions.map((question, index) => (
+                {quickQuestionsByMode[chatMode].map((question, index) => (
                   <button
                     key={index}
                     onClick={() => sendMessage(question)}
                     disabled={isTyping}
-                    className="px-3 py-2 bg-white hover:bg-blue-50 text-gray-700 text-sm rounded-lg border border-gray-200 
-                      hover:border-blue-300 transition-all duration-200 hover:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={`px-3 py-2 text-sm rounded-lg border transition-all duration-200 hover:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${
+                      chatMode === 'foldMaster'
+                        ? 'bg-white hover:bg-blue-50 text-gray-700 border-gray-200 hover:border-blue-300'
+                        : 'bg-white hover:bg-green-50 text-gray-700 border-green-200 hover:border-green-300'
+                    }`}
                   >
                     {question}
                   </button>
@@ -374,7 +449,10 @@ function App() {
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="הקלידו את השאלה שלכם כאן..."
+                placeholder={chatMode === 'foldMaster' 
+                  ? "הקלידו את השאלה שלכם כאן..." 
+                  : "הזינו שאלה על מערכת הרובוטים..."
+                }
                 className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 
                   focus:ring-blue-500 focus:border-transparent text-gray-800 placeholder-gray-500"
                 disabled={isTyping}
@@ -382,9 +460,12 @@ function App() {
               <button
                 type="submit"
                 disabled={isTyping || !inputText.trim()}
-                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl hover:from-blue-600 
-                  hover:to-purple-700 disabled:opacity-50 transition-all duration-200 flex items-center gap-2 shadow-lg 
-                  hover:shadow-xl disabled:cursor-not-allowed"
+                className={`px-6 py-3 text-white rounded-xl disabled:opacity-50 transition-all duration-200 flex items-center gap-2 shadow-lg 
+                  hover:shadow-xl disabled:cursor-not-allowed ${
+                    chatMode === 'foldMaster'
+                      ? 'bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700'
+                      : 'bg-gradient-to-r from-green-500 to-teal-600 hover:from-green-600 hover:to-teal-700'
+                  }`}
               >
                 <Send className="w-4 h-4" />
                 <span className="hidden sm:inline">שלח</span>
@@ -405,7 +486,12 @@ function App() {
 
         {/* Footer */}
         <div className="text-center mt-6 text-sm text-gray-600">
-          <p>🤖 מופעל בטכנולוגיית בינה מלאכותית | FoldMaster 3000 - המכשיר החכם לקיפול כביסה</p>
+          <p>
+            {chatMode === 'foldMaster' 
+              ? '🤖 מופעל בטכנולוגיית בינה מלאכותית | FoldMaster 3000 - המכשיר החכם לקיפול כביסה'
+              : '🏠 מערכת ניהול רובוטים ביתיים | מאפשרים לכם שליטה מלאה על הרובוטים שלכם'
+            }
+          </p>
           <p className="text-xs mt-1 text-gray-500">
             להגדרת ה-API, עדכנו את ה-endpoint ב-API_CONFIG
           </p>
