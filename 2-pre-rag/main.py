@@ -32,7 +32,6 @@ client = OpenAI(api_key=api_key)
 
 # Load documentation contents
 FOLD_MASTER_DOCS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fold_master_tutorial.md')
-HOME_ROBOT_DOCS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'home_robot_tutorial.md')
 
 def load_documentation(path):
     try:
@@ -45,12 +44,9 @@ def load_documentation(path):
         return ""
 
 FOLD_MASTER_CONTEXT = load_documentation(FOLD_MASTER_DOCS_PATH)
-HOME_ROBOT_CONTEXT = load_documentation(HOME_ROBOT_DOCS_PATH)
 
 if not FOLD_MASTER_CONTEXT:
     print("WARNING: No FoldMaster documentation context loaded!")
-if not HOME_ROBOT_CONTEXT:
-    print("WARNING: No Home Robot documentation context loaded!")
 
 class ChatMessage(BaseModel):
     role: str
@@ -80,12 +76,11 @@ async def chat(body: dict):
         
         # Determine context and system prompt based on product
         if product == 'FoldMaster 3000':
-            context = FOLD_MASTER_CONTEXT
             system_prompt = f"""אתה עוזר מומחה למוצר FoldMaster 3000. ענה על שאלות המשתמש בהתבסס על התיעוד הבא. 
             השתמש בעברית תקנית. אם התשובה לא נמצאת בתיעוד, אמור שאין לך מספיק מידע.
             
             תיעוד:
-            {context}"""
+            {FOLD_MASTER_CONTEXT}"""
         elif product == 'Home Robot System':
             # שליפת נתונים מהמסד במקום קובץ MD
             data = fetch_all_data()
