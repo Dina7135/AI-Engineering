@@ -39,6 +39,25 @@ with gr.Blocks(
         .gradio-container {
             max-width: 850px;
             margin: auto;
+            background-color: #121212;
+            color: #ffffff;
+        }
+        .gradio-container .prose {
+            color: #e0e0e0;
+        }
+        .gradio-container .input {
+            background-color: #1e1e1e;
+            color: #ffffff;
+            border-color: #333;
+        }
+        .gradio-container .output {
+            background-color: #1e1e1e;
+            color: #ffffff;
+        }
+        .gradio-container .button {
+            background-color: #4a4a4a;
+            color: #ffffff;
+            border: none;
         }
     """,
 ) as demo:

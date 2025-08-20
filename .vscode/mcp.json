@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "playwright-mcp Docs": {
+      "type": "sse",
+      "url": "https://gitmcp.io/microsoft/playwright-mcp"
+    },
+    "react Docs": {
+      "type": "sse",
+      "url": "https://gitmcp.io/facebook/react"
+    }
+  }
+}
